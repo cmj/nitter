@@ -561,6 +561,9 @@ proc parseCard(js: JsonNode; urls: JsonNode): Card =
      result.url.len == 0 or result.url.startsWith("card://"):
     result.url = getPicUrl(result.image)
 
+template hasTweetData(rt: JsonNode): bool =
+  "legacy" in rt or "rest_id" in rt or rt.getTypeName == "TweetWithVisibilityResults"
+
 proc parseTweet(js: JsonNode; jsCard: JsonNode = newJNull();
                 replyId: int64 = 0; hasArticle = false): Tweet =
   if js.isNull: return Tweet()
@@ -609,13 +612,13 @@ proc parseTweet(js: JsonNode; jsCard: JsonNode = newJNull();
   # graphql
   with rt, js{"retweeted_status_result", "result"}:
     # needed due to weird edgecase where the actual tweet data isn't included
-    if "legacy" in rt or "rest_id" in rt:
+    if rt.hasTweetData:
       result.retweet = some parseGraphTweet(rt)
       return
 
   with reposts, js{"repostedStatusResults"}:
     with rt, reposts{"result"}:
-      if "legacy" in rt or "rest_id" in rt:
+      if rt.hasTweetData:
         result.retweet = some parseGraphTweet(rt)
         return
 
@@ -795,7 +798,7 @@ proc parseGraphTweet*(js: JsonNode): Tweet =
 
   with reposts, js{"legacy", "repostedStatusResults"}:
     with rt, reposts{"result"}:
-      if "legacy" in rt or "rest_id" in rt:
+      if rt.hasTweetData:
         result.retweet = some parseGraphTweet(rt)
 
   with quoted, js{"quoted_status_result", "result"}:

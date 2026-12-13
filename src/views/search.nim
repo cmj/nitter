@@ -22,7 +22,7 @@ proc renderSearch*(): VNode =
   buildHtml(tdiv(class="panel-container")):
     tdiv(class="search-bar"):
       form(`method`="get", action="/search", autocomplete="off"):
-        hiddenField("f", "tweets")
+        hiddenField("f", if searchTimelineEnabled(): "tweets" else: "users")
         input(`type`="text", name="q", autofocus="",
               placeholder="Search...", dir="auto")
         button(`type`="submit"): icon "search"
@@ -32,19 +32,21 @@ proc renderProfileTabs*(query: Query; username: string): VNode =
   buildHtml(ul(class="tab")):
     li(class=query.getTabClass(posts)):
       a(href=link): text "Tweets"
-    li(class=(if isGuestAuth(): query.getTabClass(replies) & " wide" else: query.getTabClass(replies))):
-      a(href=(link & "/with_replies")):
-        text (if isGuestAuth(): "Tweets & Replies" else: "Replies")
+    if searchTimelineEnabled() or not isGuestAuth():
+      li(class=(if isGuestAuth(): query.getTabClass(replies) & " wide" else: query.getTabClass(replies))):
+        a(href=(link & "/with_replies")):
+          text (if isGuestAuth(): "Tweets & Replies" else: "Replies")
     if not isGuestAuth():
       li(class=query.getTabClass(QueryKind.reposts)):
         a(href=(link & "/reposts")): text "Retweets"
     li(class=query.getTabClass(media)):
       a(href=(link & "/media")): text "Media"
-    if query.fromUser.len == 1:
+    if query.fromUser.len == 1 and (searchTimelineEnabled() or not isGuestAuth()):
       li(class=query.getTabClass(QueryKind.articles)):
         a(href=(link & "/articles")): text "Articles"
-    li(class=query.getTabClass(tweets)):
-      a(href=(link & "/search")): text "Search"
+    if searchTimelineEnabled():
+      li(class=query.getTabClass(tweets)):
+        a(href=(link & "/search")): text "Search"
 
 proc mediaViewUrl(query: Query; view: string): string =
   var q = query
@@ -62,10 +64,11 @@ proc renderMediaViewTabs*(query: Query): VNode =
       a(href=query.mediaViewUrl("grid")): text "Grid"
     li(class=cls("gallery")):
       a(href=query.mediaViewUrl("gallery")): text "Gallery"
-    li(class=cls("spaces")):
-      a(href=query.mediaViewUrl("spaces")): text "Spaces"
-    li(class=cls("broadcasts")):
-      a(href=query.mediaViewUrl("broadcasts")): text "Broadcasts"
+    if searchTimelineEnabled():
+      li(class=cls("spaces")):
+        a(href=query.mediaViewUrl("spaces")): text "Spaces"
+      li(class=cls("broadcasts")):
+        a(href=query.mediaViewUrl("broadcasts")): text "Broadcasts"
 
 proc renderSearchTabs*(query: Query): VNode =
   var q = query
@@ -77,9 +80,10 @@ proc renderSearchTabs*(query: Query): VNode =
   func cls(active: bool): string =
     if active: "tab-item active" else: "tab-item"
   buildHtml(ul(class="tab search-tabs")):
-    li(class=cls(inPosts)):
-      q.kind = tweets
-      a(href=("?" & genQueryUrl(q))): text "Tweets"
+    if searchTimelineEnabled():
+      li(class=cls(inPosts)):
+        q.kind = tweets
+        a(href=("?" & genQueryUrl(q))): text "Tweets"
     li(class=query.getTabClass(users)):
       q.kind = users
       a(href=("?" & genQueryUrl(q))): text "Users"
@@ -93,7 +97,7 @@ proc renderSearchTabs*(query: Query): VNode =
 proc renderSearchSubTabs*(query: Query): VNode =
   var q = query
   q.view = ""
-  if query.kind in {top, tweets, media}:
+  if searchTimelineEnabled() and query.kind in {top, tweets, media}:
     result = buildHtml(ul(class="tab media-view-tabs")):
       if not isGuestAuth():
         li(class=query.getTabClass(top)):
@@ -226,8 +230,9 @@ proc renderReactorsTabs(name, id, activeTab: string): VNode =
   func cls(tab: string): string =
     if activeTab == tab: "tab-item active" else: "tab-item"
   buildHtml(ul(class="tab")):
-    li(class=cls("quotes")):
-      a(href=(base & "/quotes")): text "Quoted Tweets"
+    if searchTimelineEnabled():
+      li(class=cls("quotes")):
+        a(href=(base & "/quotes")): text "Quoted Tweets"
     li(class=cls("retweets")):
       a(href=(base & "/retweets")): text "Retweets"
 

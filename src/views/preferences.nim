@@ -38,7 +38,8 @@ macro renderPrefs*(): untyped =
       elif pref.name == "guestSearchFallback":
         result[2].add nnkIfStmt.newTree(
           nnkElifBranch.newTree(
-            nnkCall.newTree(ident("isGuestAuth")),
+            nnkInfix.newTree(ident("and"), nnkCall.newTree(ident("isGuestAuth")),
+                             nnkCall.newTree(ident("searchTimelineEnabled"))),
             stmt))
       else:
         result[2].add stmt

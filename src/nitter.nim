@@ -28,6 +28,7 @@ else:
   initSessionPool(cfg, sessionsPath)
 
 setShowRetweetTime(cfg.showRetweetTime)
+setSearchTimeline(cfg.enableSearchTimeline)
 setEnableTranslation(cfg.enableTranslation)
 if cfg.onDemandTranslation and cfg.guestAuth:
   echo "[translation] onDemandTranslation needs cookie sessions, ignoring it because guestAuth is enabled"

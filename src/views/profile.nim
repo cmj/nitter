@@ -59,7 +59,7 @@ proc renderUserCard*(user: User; prefs: Prefs; info: AccountInfo; path = ""): VN
       if user.location.len > 0:
         tdiv(class="profile-location"):
           span: icon "location"
-          let (place, url) = getLocation(user)
+          let (place, url) = getLocation(user, searchTimelineEnabled())
           if url.len > 1:
             a(href=url): text place
           elif "://" in place:

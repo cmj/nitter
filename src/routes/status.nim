@@ -139,6 +139,7 @@ proc createStatusRouter*(cfg: Config) =
     get "/@name/status/@id/@tab/?":
       cond '.' notin @"name"
       cond @"tab" in ["retweets", "quotes"]
+      cond searchTimelineEnabled() or @"tab" == "retweets"
       let
         id = @"id"
         name = @"name"

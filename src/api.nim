@@ -536,6 +536,9 @@ proc getStories*(): Future[seq[Story]] {.async.} =
   result = (await getStoriesPage()).stories
 
 proc getGraphTweetSearch*(query: Query; after=""): Future[Timeline] {.async.} =
+  if not searchTimelineEnabled():
+    return Timeline(query: query, beginning: true)
+
   # workaround for #1372
   let maxId =
     if not after.startsWith("maxid:"): ""

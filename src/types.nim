@@ -527,6 +527,7 @@ type
     enableRSSUserMedia*: bool
     enableRSSUserArticles*: bool
     enableRSSUserReposts*: bool
+    enableSearchTimeline*: bool
     enableRSSSearch*: bool
     enableRSSList*: bool
     enableRSSCommunityNotes*: bool

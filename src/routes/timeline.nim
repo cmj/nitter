@@ -34,7 +34,8 @@ proc getQuery*(request: Request; tab, name: string; prefs: Prefs): Query =
   of "media":
     result = getMediaQuery(name)
     result.view =
-      if view in ["timeline", "grid", "gallery", "spaces", "broadcasts"]: view
+      if view in ["timeline", "grid", "gallery"] or
+         (searchTimelineEnabled() and view in ["spaces", "broadcasts"]): view
       else: prefs.mediaView.toLowerAscii
     if result.linkViewTerm.len > 0:
       result.filters.setLen 0
@@ -78,7 +79,7 @@ proc fetchProfile*(after: string; query: Query; prefs: Prefs; skipRail=false): F
   result =
     case query.kind
     of posts:
-      if isGuestAuth() and prefs.guestSearchFallback:
+      if searchTimelineEnabled() and isGuestAuth() and prefs.guestSearchFallback:
         Profile(tweets: await getGraphTweetSearch(query, after))
       else:
         await getGraphUserTweets(userId, TimelineKind.tweets, after)
@@ -236,12 +237,16 @@ proc createTimelineRouter*(cfg: Config) =
       cond @"name" notin ["pic", "gif", "video", "search", "settings", "login", "intent", "i"]
       cond @"name".allCharsInSet({'a'..'z', 'A'..'Z', '0'..'9', '_', ','})
       cond @"tab" in ["with_replies", "media", "search", "articles", "reposts", ""]
+      cond searchTimelineEnabled() or @"tab" != "search"
+      cond searchTimelineEnabled() or not (isGuestAuth() and @"tab" in ["with_replies", "articles"])
       # articles/reposts can't be approximated by search, so multi-user is unsupported
       cond not (@"tab" in ["articles", "reposts"] and ',' in @"name")
       let
         prefs = requestPrefs()
         after = getCursor()
         names = getNames(@"name")
+
+      cond searchTimelineEnabled() or names.len == 1
 
       var query = request.getQuery(@"tab", @"name", prefs)
       if names.len != 1:

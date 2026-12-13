@@ -109,7 +109,7 @@ proc renderConversation*(conv: Conversation; prefs: Prefs; path: string;
       if conv.replies.content.len > 0 or conv.replies.bottom.len > 0:
         renderReplySort(sort)
         renderReplies(conv.replies, prefs, path, conv.tweet, sort)
-      if isGuestAuth() and conv.before.content.len == 0:
+      if searchTimelineEnabled() and isGuestAuth() and conv.before.content.len == 0:
         renderSearchReplies(conv.tweet)
 
     if not prefs.hideRelated:

@@ -32,6 +32,7 @@ var
   maxRetries: int
   retryDelayMs: int
   useGuestAuth: bool
+  searchTimelineOn: bool = true
   showRetweetTime: bool = true
   translationEnabled: bool = true
   onDemandTransEnabled: bool
@@ -58,6 +59,12 @@ proc setGuestAuth*(enabled: bool; poolSize = 1) =
 
 proc isGuestAuth*(): bool =
   useGuestAuth
+
+proc setSearchTimeline*(enabled: bool) =
+  searchTimelineOn = enabled
+
+proc searchTimelineEnabled*(): bool =
+  searchTimelineOn
 
 proc setShowRetweetTime*(enabled: bool) =
   showRetweetTime = enabled

@@ -4,7 +4,7 @@ import asyncdispatch, tables, times, hashes, uri
 import jester
 
 import router_utils, timeline
-import ../query
+import ../[query, apiutils]
 
 include "../views/rss.nimf"
 
@@ -24,7 +24,7 @@ proc timelineRss*(req: Request; cfg: Config; query: Query; prefs: Prefs): Future
 
   if names.len == 1:
     profile = await fetchProfile(after, query, prefs, skipRail=true)
-  else:
+  elif searchTimelineEnabled():
     var q = query
     q.fromUser = names
     profile.tweets = await getGraphTweetSearch(q, after)
@@ -153,6 +153,8 @@ proc createRssRouter*(cfg: Config) =
     get "/@name/@tab/rss":
       cond '.' notin @"name"
       cond @"tab" in ["with_replies", "media", "search", "articles", "reposts"]
+      cond searchTimelineEnabled() or @"tab" != "search"
+      cond searchTimelineEnabled() or not (isGuestAuth() and @"tab" in ["with_replies", "articles"])
       # articles/reposts can't be approximated by search, so multi-user is unsupported
       cond not (@"tab" in ["articles", "reposts"] and ',' in @"name")
       if not cfg.tabRssEnabled(@"tab"):

@@ -14,6 +14,7 @@ proc getConfig*(path: string): (Config, parseCfg.Config) =
   var cfg = loadConfig(path)
 
   let masterRss = cfg.get("Config", "enableRSS", true)
+  let searchTimeline = cfg.get("Config", "enableSearchTimeline", true)
 
   let conf = Config(
     # Server
@@ -44,7 +45,8 @@ proc getConfig*(path: string): (Config, parseCfg.Config) =
     enableRSSUserMedia: masterRss and cfg.get("Config", "enableRSSUserMedia", true),
     enableRSSUserArticles: masterRss and cfg.get("Config", "enableRSSUserArticles", true),
     enableRSSUserReposts: masterRss and cfg.get("Config", "enableRSSUserReposts", true),
-    enableRSSSearch: masterRss and cfg.get("Config", "enableRSSSearch", true),
+    enableSearchTimeline: searchTimeline,
+    enableRSSSearch: masterRss and searchTimeline and cfg.get("Config", "enableRSSSearch", false),
     enableRSSList: masterRss and cfg.get("Config", "enableRSSList", true),
     enableRSSCommunityNotes: masterRss and cfg.get("Config", "enableRSSCommunityNotes", true),
     enableDebug: cfg.get("Config", "enableDebug", false),

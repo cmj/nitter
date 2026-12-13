@@ -4,7 +4,7 @@ import strutils, uri
 import jester
 
 import router_utils
-import ".."/[query, types, api, formatters]
+import ".."/[query, types, api, formatters, apiutils]
 import ../views/[general, search]
 
 include "../views/opensearch.nimf"
@@ -30,6 +30,9 @@ proc createSearchRouter*(cfg: Config) =
       elif @"f" == "list":
         query.kind = lists
 
+      if not searchTimelineEnabled() and query.kind in {tweets, top, QueryKind.media}:
+        query.kind = users
+
       # media searches support view modes, defaulting like /user/media
       if query.kind == QueryKind.media and
          query.view notin ["timeline", "grid", "gallery", "spaces", "broadcasts"]:
@@ -37,7 +40,7 @@ proc createSearchRouter*(cfg: Config) =
 
       case query.kind
       of users:
-        if "," in q:
+        if "," in q and searchTimelineEnabled():
           redirect("/" & q)
         var users: Result[User]
         try:

@@ -281,8 +281,11 @@ proc renderStats*(stats: TweetStats; prefs: Prefs; tweet: Tweet): VNode =
     span(class="tweet-stat"): icon "comment", formatStat(stats.replies, prefs.abbreviateStats)
     a(href="/" & tweet.user.username & "/status/" & $tweet.id & "/retweets", class="tweet-stat", title="Retweets"):
       icon "retweet", formatStat(stats.retweets, prefs.abbreviateStats)
-    a(href="/" & tweet.user.username & "/status/" & $tweet.id & "/quotes", class="tweet-stat", title="Quote Tweets"):
-      icon "quote", formatStat(stats.quotes, prefs.abbreviateStats)
+    if searchTimelineEnabled():
+      a(href="/" & tweet.user.username & "/status/" & $tweet.id & "/quotes", class="tweet-stat", title="Quote Tweets"):
+        icon "quote", formatStat(stats.quotes, prefs.abbreviateStats)
+    else:
+      span(class="tweet-stat"): icon "quote", formatStat(stats.quotes, prefs.abbreviateStats)
     span(class="tweet-stat"): icon "heart", formatStat(stats.likes, prefs.abbreviateStats)
     span(class="tweet-stat"): icon "views", formatStat(stats.views, prefs.abbreviateStats)
     if tweet.hasBirdwatch:
@@ -474,7 +477,7 @@ proc renderDisclosures*(tweet: Tweet): VNode =
         icon "attention-circled", "Paid partnership (ad)"
 
 proc renderLocation*(tweet: Tweet): string =
-  let (place, url) = tweet.getLocation()
+  let (place, url) = tweet.getLocation(searchTimelineEnabled())
   if place.len == 0: return
   let node = buildHtml(span(class="tweet-geo")):
     text " – at "

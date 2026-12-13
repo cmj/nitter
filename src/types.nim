@@ -528,6 +528,7 @@ type
     enableRSSUserArticles*: bool
     enableRSSUserReposts*: bool
     enableSearchTimeline*: bool
+    defaultSearchTab*: string
     enableRSSSearch*: bool
     enableRSSList*: bool
     enableRSSCommunityNotes*: bool

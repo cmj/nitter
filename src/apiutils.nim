@@ -33,6 +33,7 @@ var
   retryDelayMs: int
   useGuestAuth: bool
   searchTimelineOn: bool = true
+  defaultSearchTabKind: string = "users"
   showRetweetTime: bool = true
   translationEnabled: bool = true
   onDemandTransEnabled: bool
@@ -65,6 +66,14 @@ proc setSearchTimeline*(enabled: bool) =
 
 proc searchTimelineEnabled*(): bool =
   searchTimelineOn
+
+proc setDefaultSearchTab*(tab: string) =
+  defaultSearchTabKind = tab
+
+proc defaultSearchTab*(): string =
+  if searchTimelineOn: "tweets"
+  elif defaultSearchTabKind in ["tweets", "top", "media"]: "users"
+  else: defaultSearchTabKind
 
 proc setShowRetweetTime*(enabled: bool) =
   showRetweetTime = enabled

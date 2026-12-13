@@ -22,7 +22,7 @@ proc renderSearch*(): VNode =
   buildHtml(tdiv(class="panel-container")):
     tdiv(class="search-bar"):
       form(`method`="get", action="/search", autocomplete="off"):
-        hiddenField("f", if searchTimelineEnabled(): "tweets" else: "users")
+        hiddenField("f", defaultSearchTab())
         input(`type`="text", name="q", autofocus="",
               placeholder="Search...", dir="auto")
         button(`type`="submit"): icon "search"

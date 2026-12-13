@@ -23,6 +23,8 @@ proc createSearchRouter*(cfg: Config) =
         title = "Search" & (if q.len > 0: " (" & q & ")" else: "")
 
       var query = initQuery(params(request))
+      if @"f".len == 0:
+        query.kind = parseEnum[QueryKind](defaultSearchTab())
       # x.com URL compat: f=user and f=list map to our kind names
       # (f=live already falls back to tweets/Latest; f=media matches natively)
       if @"f" == "user":
@@ -74,6 +76,6 @@ proc createSearchRouter*(cfg: Config) =
 
     get "/opensearch":
       let
-        url = getUrlPrefix(cfg) & "/search?f=tweets&q="
+        url = getUrlPrefix(cfg) & "/search?f=" & defaultSearchTab() & "&q="
         headers = {"Content-Type": "application/opensearchdescription+xml"}
       resp Http200, headers, generateOpenSearchXML(cfg.title, cfg.hostname, url)

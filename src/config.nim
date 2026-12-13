@@ -10,6 +10,20 @@ proc get*[T](config: parseCfg.Config; section, key: string; default: T): T =
   elif T is bool: parseBool(val)
   elif T is string: val
 
+proc parseSearchTab(val: string): string =
+  case val.toLowerAscii.multiReplace(("-", ""), ("_", ""), (" ", ""))
+  of "", "user", "users": "users"
+  of "list", "lists": "lists"
+  of "tweets", "latest": "tweets"
+  of "top": "top"
+  of "media": "media"
+  of "communities", "communitiestop", "communitytop": "communities"
+  of "communitieslatest", "communitylatest": "communitiesLatest"
+  of "communitysearch", "communitiessearch", "communitiesfind", "communityfind": "communitySearch"
+  else:
+    echo "[config] unknown defaultSearchTab \"" & val & "\", using \"users\""
+    "users"
+
 proc getConfig*(path: string): (Config, parseCfg.Config) =
   var cfg = loadConfig(path)
 
@@ -46,6 +60,7 @@ proc getConfig*(path: string): (Config, parseCfg.Config) =
     enableRSSUserArticles: masterRss and cfg.get("Config", "enableRSSUserArticles", true),
     enableRSSUserReposts: masterRss and cfg.get("Config", "enableRSSUserReposts", true),
     enableSearchTimeline: searchTimeline,
+    defaultSearchTab: parseSearchTab(cfg.get("Config", "defaultSearchTab", "users")),
     enableRSSSearch: masterRss and searchTimeline and cfg.get("Config", "enableRSSSearch", false),
     enableRSSList: masterRss and cfg.get("Config", "enableRSSList", true),
     enableRSSCommunityNotes: masterRss and cfg.get("Config", "enableRSSCommunityNotes", true),

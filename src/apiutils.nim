@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-import httpclient, asyncdispatch, options, strutils, uri, times, math, tables
-import jsony, packedjson, zippy, oauth/oauth1
-import types, auth, consts, parserutils, http_pool, tid
+import asyncdispatch, strutils, uri, times, math
+import jsony, packedjson, oauth/oauth1
+import types, auth, consts, parserutils, http_client, tid
 import experimental/types/common
 
 const
@@ -26,7 +26,6 @@ proc cfTitle*(body: string): string =
   body[contentStart ..< stop].splitWhitespace().join(" ")
 
 var
-  pool: HttpPool
   disableTid: bool
   apiProxy: string
   maxRetries: int
@@ -142,15 +141,13 @@ proc getCookieHeader(authToken, ct0: string): string =
 proc genHeaders*(session: Session, url: Uri, skipTid: bool): Future[HttpHeaders] {.async.} =
   result = newHttpHeaders({
     "accept": "*/*",
-    "accept-encoding": "gzip",
     "accept-language": "en-US,en;q=0.9",
     "content-type": "application/json",
     "origin": "https://x.com",
-    "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
     "x-twitter-active-user": "yes",
     "x-twitter-client-language": "en",
     "priority": "u=1, i"
-  }, titleCase=true)
+  })
 
   case session.kind
   of SessionKind.oauth:
@@ -158,9 +155,6 @@ proc genHeaders*(session: Session, url: Uri, skipTid: bool): Future[HttpHeaders]
   of SessionKind.guest:
     result["x-guest-token"] = session.guestToken
     result["referer"] = "https://x.com/"
-    result["sec-ch-ua"] = """"Google Chrome";v="142", "Chromium";v="142", "Not A(Brand";v="24""""
-    result["sec-ch-ua-mobile"] = "?0"
-    result["sec-ch-ua-platform"] = "Windows"
     result["sec-fetch-dest"] = "empty"
     result["sec-fetch-mode"] = "cors"
     result["sec-fetch-site"] = "same-origin"
@@ -173,9 +167,6 @@ proc genHeaders*(session: Session, url: Uri, skipTid: bool): Future[HttpHeaders]
     result["x-csrf-token"] = session.ct0
     result["cookie"] = getCookieHeader(session.authToken, session.ct0)
     result["referer"] = "https://x.com/"
-    result["sec-ch-ua"] = """"Google Chrome";v="142", "Chromium";v="142", "Not A(Brand";v="24""""
-    result["sec-ch-ua-mobile"] = "?0"
-    result["sec-ch-ua-platform"] = "Windows"
     result["sec-fetch-dest"] = "empty"
     result["sec-fetch-mode"] = "cors"
     result["sec-fetch-site"] = "same-origin"
@@ -190,28 +181,23 @@ proc genHeaders*(session: Session, url: Uri, skipTid: bool): Future[HttpHeaders]
 proc activateGuestToken(): Future[Session] {.async.} =
   ## POST to the guest activation endpoint and wrap the returned token in a
   ## fresh guest Session, ready to be added to the pool
-  let client = newAsyncHttpClient()
-  client.headers = newHttpHeaders({
+  let headers = newHttpHeaders({
     "authorization": guestBearerToken,
     "content-type": "application/x-www-form-urlencoded",
     "accept": "*/*",
     "accept-language": "en-US,en;q=0.9",
     "origin": "https://x.com",
     "referer": "https://x.com/",
-    "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
-    "sec-ch-ua": """"Google Chrome";v="142", "Chromium";v="142", "Not A(Brand";v="24"""",
-    "sec-ch-ua-mobile": "?0",
-    "sec-ch-ua-platform": "Windows",
     "sec-fetch-dest": "empty",
     "sec-fetch-mode": "cors",
     "sec-fetch-site": "same-origin",
     "x-twitter-active-user": "yes",
     "x-twitter-client-language": "en"
   })
-  try:
+  block:
     let
-      resp = await client.post(guestActivateUrl)
-      body = await resp.body
+      resp = await httpRequest(guestActivateUrl, "POST", headers=headers)
+      body = resp.body
 
     if resp.status != $Http200:
       echo "[sessions] guest activation failed, status: ", resp.status, ", body: ", body
@@ -230,8 +216,6 @@ proc activateGuestToken(): Future[Session] {.async.} =
     #echo "[sessions] activated new guest token: ", token[0 ..< min(8, token.len)], "..."
     echo "[sessions] activated new guest token: ", token
     result = Session(kind: guest, guestToken: token, guestCreated: epochTime().int, guestReqs: 0)
-  finally:
-    client.close()
 
 proc getReadyGuestSession(req: ApiReq): Future[Session] {.async.} =
   result = getGuestSession(req)
@@ -271,34 +255,28 @@ proc getAndValidateSession*(req: ApiReq): Future[Session] {.async.} =
       raise rateLimitError()
 
 template fetchImpl(result, fetchBody) {.dirty.} =
-  once:
-    pool = HttpPool()
-
   try:
-    var resp: AsyncResponse
+    var resp: HttpResponse
     let skipTid = case session.kind
       of oauth: req.oauth.skipTid
       of cookie, guest: req.cookie.skipTid
     let headers = await genHeaders(session, url, skipTid)
 
-    pool.use(headers):
-      template getContent =
-        # TODO: this is a temporary simple implementation
-        if apiProxy.len > 0 and "/1.1/" notin url.path:
-          resp = await c.get(($url).replace("https://", apiProxy))
-        else:
-          resp = await c.get($url)
-        result = await resp.body
-
-      getContent()
-
+    let target =
+      if apiProxy.len > 0 and "/1.1/" notin url.path:
+        ($url).replace("https://", apiProxy)
+      else:
+        $url
+    resp = await httpRequest(target, headers=headers, useProxy=true)
+    if resp.status == $Http503:
+      resp = await httpRequest(target, headers=headers, useProxy=true, fresh=true)
       if resp.status == $Http503:
-        badClient = true
         raise newException(BadClientError, "Bad client")
+    result = resp.body
 
-      if resp.status == $Http404 and result.len == 0:
-        echo "[sessions] transient 404 (empty body), retrying: ", url.path, ", session: ", session.pretty
-        raise rateLimitError()
+    if resp.status == $Http404 and result.len == 0:
+      echo "[sessions] transient 404 (empty body), retrying: ", url.path, ", session: ", session.pretty
+      raise rateLimitError()
 
     let cacheStatus = resp.headers.getOrDefault(npCache)
     if cacheStatus notin ["HIT", "STALE"] and resp.headers.hasKey(rlRemaining):
@@ -309,9 +287,6 @@ template fetchImpl(result, fetchBody) {.dirty.} =
       session.setRateLimit(req, remaining, reset, limit)
 
     if result.len > 0:
-      if resp.headers.getOrDefault("content-encoding") == "gzip":
-        result = uncompress(result, dfGzip)
-
       if isCloudflareHtml(result):
         echo "[cloudflare] ", resp.status, " (", cfTitle(result), "), API: ", url.path, ", session: ", session.pretty
         raise rateLimitError()
@@ -412,21 +387,6 @@ const
   grokTranslationUrl = "https://api.x.com/2/grok/translation.json"
   grokTranslationTimeoutMs = 45_000
 
-type GrokResponse = tuple[status, body: string]
-
-proc grokPost(headers: HttpHeaders; body: string): Future[GrokResponse] {.async.} =
-  if pool.isNil:
-    pool = HttpPool()
-
-  pool.use(headers):
-    let resp = await c.post(grokTranslationUrl, body)
-    result.status = resp.status
-    result.body = await resp.body
-    if resp.headers.getOrDefault("content-encoding") == "gzip":
-      result.body = uncompress(result.body, dfGzip)
-    if resp.status == $Http503:
-      badClient = true
-
 proc postGrokTranslation*(id, dstLang: string; contentType = "POST"): Future[string] {.async.} =
   if useGuestAuth:
     raise newException(InternalError, "translation requires cookie sessions")
@@ -451,15 +411,15 @@ proc postGrokTranslation*(id, dstLang: string; contentType = "POST"): Future[str
     headers["authorization"] = bearerToken
     headers["content-type"] = "text/plain;charset=UTF-8"
 
-    let
-      body = $(%*{"content_type": contentType, "id": id, "dst_lang": dstLang})
-      fut = grokPost(headers, body)
+    let body = $(%*{"content_type": contentType, "id": id, "dst_lang": dstLang})
+    var resp: HttpResponse
+    try:
+      resp = await httpRequest(grokTranslationUrl, "POST", body, headers,
+                               timeoutMs=grokTranslationTimeoutMs, useProxy=true)
+    except HttpError as e:
+      echo "[translation] grok request failed for post ", id, ": ", e.msg
+      raise newException(InternalError, "translation request failed")
 
-    if not await fut.withTimeout(grokTranslationTimeoutMs):
-      echo "[translation] timed out waiting for grok, post ", id
-      raise newException(InternalError, "translation timed out")
-
-    let resp = await fut
     if not resp.status.startsWith("200"):
       echo "[translation] grok returned ", resp.status, " for post ", id, ": ",
            resp.body[0 ..< min(resp.body.len, 300)], ", session: ", session.pretty

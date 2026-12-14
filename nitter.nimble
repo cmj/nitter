@@ -23,6 +23,7 @@ requires "zippy == 0.10.19"
 requires "flatty == 0.4.0"
 requires "jsony == 1.1.6"
 requires "oauth == 0.11"
+requires "https://github.com/thing-king/requests#67aa36cb852edd13d41e5cfa7a9b53f79862f58c"
 
 # Tasks
 

@@ -16,6 +16,8 @@ RUN nimble build -d:danger -d:lto -d:strip --mm:refc \
 FROM alpine:latest
 WORKDIR /src/
 RUN apk --no-cache add pcre ca-certificates openssl
+COPY tools/fetch_curl_impersonate.sh /tmp/
+RUN /tmp/fetch_curl_impersonate.sh && rm /tmp/fetch_curl_impersonate.sh
 COPY --from=nim /src/nitter/nitter ./
 COPY --from=nim /src/nitter/nitter.example.conf ./nitter.conf
 COPY --from=nim /src/nitter/public ./public

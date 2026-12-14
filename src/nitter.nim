@@ -6,7 +6,7 @@ from os import getEnv, normalizedPath
 
 import jester
 
-import types, config, prefs, formatters, redis_cache, http_pool, auth, apiutils, trends
+import types, config, prefs, formatters, redis_cache, http_client, auth, apiutils, trends
 import views/[general, about]
 import views/trends as trendsView
 import routes/[
@@ -52,6 +52,7 @@ if cfg.hmacKey.len == 0 or cfg.hmacKey == "secretkey":
     "set a unique random value to stop media URL signatures being forgeable.\n"
   stderr.flushFile
 setProxyEncoding(cfg.base64Media)
+setImpersonate(cfg.impersonate)
 setMaxHttpConns(cfg.httpMaxConns)
 setHttpProxy(cfg.proxy, cfg.proxyAuth)
 setApiProxy(cfg.apiProxy)

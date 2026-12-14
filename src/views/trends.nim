@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-import strformat, strutils, uri
+import strutils, uri
 import karax/[karaxdsl, vdom]
 
 import ../trends, ../types

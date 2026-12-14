@@ -73,6 +73,7 @@ proc getConfig*(path: string): (Config, parseCfg.Config) =
     rssDelayMin: rssDelayMin,
     rssDelayMax: rssDelayMax,
     enableDebug: cfg.get("Config", "enableDebug", false),
+    impersonate: cfg.get("Config", "impersonate", "chrome152"),
     proxy: cfg.get("Config", "proxy", ""),
     proxyAuth: cfg.get("Config", "proxyAuth", ""),
     apiProxy: cfg.get("Config", "apiProxy", ""),

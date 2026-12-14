@@ -1,6 +1,7 @@
-import std/[asyncdispatch, base64, httpclient, random, strutils, sequtils, times]
+import std/[asyncdispatch, base64, random, strutils, sequtils, times]
 import nimcrypto
 import experimental/parser/tid
+import http_client
 
 randomize()
 
@@ -16,12 +17,9 @@ var
 
 proc getPair(): Future[TidPair] {.async.} =
   if cachedPairs.len == 0 or int(epochTime()) - lastCached > ttlSec:
-    let client = newAsyncHttpClient()
-    defer: client.close()
-
-    let resp = await client.get(pairsUrl)
+    let resp = await httpRequest(pairsUrl)
     if resp.status == $Http200:
-      cachedPairs = parseTidPairs(await resp.body)
+      cachedPairs = parseTidPairs(resp.body)
       lastCached = int(epochTime())
 
   if cachedPairs.len == 0:

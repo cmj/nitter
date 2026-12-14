@@ -536,6 +536,7 @@ type
     rssDelayMin*: int
     rssDelayMax*: int
     enableDebug*: bool
+    impersonate*: string
     proxy*: string
     proxyAuth*: string
     apiProxy*: string

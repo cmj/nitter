@@ -78,6 +78,11 @@ Twitter account.
 - libpcre
 - libsass
 - redis/valkey
+- [libcurl-impersonate](https://github.com/lexiforest/curl-impersonate), needed
+  at runtime for all outbound requests
+
+Install the pinned libcurl-impersonate release with
+`sudo tools/fetch_curl_impersonate.sh && sudo ldconfig`.
 
 To compile Nitter you need a Nim installation, see
 [nim-lang.org](https://nim-lang.org/install.html) for details. It is possible

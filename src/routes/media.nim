@@ -1,27 +1,52 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-import uri, strutils, httpclient, os, hashes, base64, re
+import uri, strutils, os, hashes, base64, re
 import asynchttpserver, asyncstreams, asyncfile, asyncnet
 import asyncdispatch
 
 import jester
 
 import router_utils
-import ".."/[types, formatters, utils]
+import ".."/[types, formatters, utils, http_client]
 
 export asynchttpserver, asyncstreams, asyncfile, asyncnet
-export httpclient, os, strutils, asyncstreams, base64, re
+export os, strutils, asyncstreams, base64, re
 
 const
   m3u8Mime* = "application/vnd.apple.mpegurl"
   maxAge* = "max-age=604800"
 
+proc mediaHeaders(): HttpHeaders =
+  newHttpHeaders({
+    "accept": "*/*",
+    "accept-encoding": "identity",
+    "sec-fetch-dest": "empty",
+    "sec-fetch-mode": "cors",
+    "sec-fetch-site": "cross-site",
+    "priority": "u=1, i"
+  })
+
+proc isPlainUrl(url: string): bool =
+  let start = url.find("://") + 3
+  if start < 3: return false
+  var stop = url.find({'/', '?', '#'}, start)
+  if stop < 0: stop = url.len
+  for c in url[start ..< stop]:
+    if c notin {'a'..'z', 'A'..'Z', '0'..'9', '.', '-', ':'}:
+      return false
+  for c in url:
+    if c <= ' ' or c == '\\':
+      return false
+  true
+
 proc safeFetch*(url: string): Future[string] {.async.} =
-  # maxRedirects=0: the caller already validated the host, so never follow a
   # redirect off the allowlisted host (would re-open the #1411 SSRF).
-  let client = newAsyncHttpClient(maxRedirects = 0)
-  try: result = await client.getContent(url)
-  except: discard
-  finally: client.close()
+  if not isPlainUrl(url): return
+  try:
+    let resp = await httpRequest(url, follow=false)
+    if resp.code < 400:
+      result = resp.body
+  except CatchableError:
+    discard
 
 template respond*(req: asynchttpserver.Request; headers) =
   var msg = "HTTP/1.1 200 OK\c\L"
@@ -34,13 +59,20 @@ template respond*(req: asynchttpserver.Request; headers) =
 proc proxyMedia*(req: jester.Request; url: string): Future[HttpCode] {.async.} =
   result = Http200
   let request = req.getNativeReq()
-  var fetchUrl = url
+  var
+    fetchUrl = url
+    sentHeaders = false
 
   for attempt in 0 .. 2:
-    let client = newAsyncHttpClient(maxRedirects = 0)
-    var shouldRetry = false
+    if not isPlainUrl(fetchUrl):
+      return Http403
+
+    var
+      shouldRetry = false
+      stream: HttpStream
     try:
-      let resFut = client.get(fetchUrl)
+      stream = openStream(fetchUrl, mediaHeaders())
+      let resFut = stream.response()
       let completed = await withTimeout(resFut, 5000)
       if not completed:
         if attempt < 2:
@@ -81,21 +113,31 @@ proc proxyMedia*(req: jester.Request; url: string): Future[HttpCode] {.async.} =
 
           let headers = newHttpHeaders({
             "content-type": res.headers["content-type", 0],
-            "content-length": contentLength,
             "cache-control": maxAge,
             "etag": hashed
           })
+          if contentLength.len > 0:
+            headers["content-length"] = contentLength
+          else:
+            headers["connection"] = "close"
 
+          sentHeaders = true
           respond(request, headers)
 
           var (hasValue, data) = (true, "")
           while hasValue:
-            (hasValue, data) = await res.bodyStream.read()
+            (hasValue, data) = await stream.read()
             if hasValue:
               await request.client.send(data)
           data.setLen 0
+          if contentLength.len == 0:
+            request.client.close()
           return Http200
     except CatchableError:
+      if sentHeaders:
+        echo "[media] Stream aborted, error: $1, url: $2" % [getCurrentExceptionMsg(), fetchUrl]
+        request.client.close()
+        return Http200
       if attempt < 2:
         echo "[media] Retry $1/2, error: $2, url: $3" % [$(attempt + 1), getCurrentExceptionMsg(), fetchUrl]
         shouldRetry = true
@@ -103,7 +145,8 @@ proc proxyMedia*(req: jester.Request; url: string): Future[HttpCode] {.async.} =
         echo "[media] Proxying exception, error: $1, url: $2" % [getCurrentExceptionMsg(), fetchUrl]
         result = Http404
     finally:
-      client.close()
+      if not stream.isNil:
+        stream.close()
     if not shouldRetry:
       break
 

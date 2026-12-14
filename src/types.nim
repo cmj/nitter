@@ -532,6 +532,9 @@ type
     enableRSSSearch*: bool
     enableRSSList*: bool
     enableRSSCommunityNotes*: bool
+    enableRSSDelay*: bool
+    rssDelayMin*: int
+    rssDelayMax*: int
     enableDebug*: bool
     proxy*: string
     proxyAuth*: string

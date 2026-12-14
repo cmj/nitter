@@ -30,6 +30,11 @@ proc getConfig*(path: string): (Config, parseCfg.Config) =
   let masterRss = cfg.get("Config", "enableRSS", true)
   let searchTimeline = cfg.get("Config", "enableSearchTimeline", true)
 
+  # random delay (seconds) before serving RSS; clamp so a bad range can't crash rand
+  let
+    rssDelayMin = max(0, cfg.get("Config", "rssDelayMin", 2))
+    rssDelayMax = max(rssDelayMin, cfg.get("Config", "rssDelayMax", 10))
+
   let conf = Config(
     # Server
     address: cfg.get("Server", "address", "0.0.0.0"),
@@ -64,6 +69,9 @@ proc getConfig*(path: string): (Config, parseCfg.Config) =
     enableRSSSearch: masterRss and searchTimeline and cfg.get("Config", "enableRSSSearch", false),
     enableRSSList: masterRss and cfg.get("Config", "enableRSSList", true),
     enableRSSCommunityNotes: masterRss and cfg.get("Config", "enableRSSCommunityNotes", true),
+    enableRSSDelay: cfg.get("Config", "enableRSSDelay", false),
+    rssDelayMin: rssDelayMin,
+    rssDelayMax: rssDelayMax,
     enableDebug: cfg.get("Config", "enableDebug", false),
     proxy: cfg.get("Config", "proxy", ""),
     proxyAuth: cfg.get("Config", "proxyAuth", ""),

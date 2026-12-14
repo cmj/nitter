@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-import asyncdispatch, tables, times, hashes, uri
+import asyncdispatch, tables, times, hashes, uri, random
 
 import jester
 
@@ -14,6 +14,11 @@ proc redisKey*(page, name, cursor: string): string =
   result = page & ":" & name
   if cursor.len > 0:
     result &= ":" & cursor
+
+proc rssDelay*(cfg: Config) {.async.} =
+  # non-blocking: only this request waits
+  if cfg.enableRSSDelay:
+    await sleepAsync(rand(cfg.rssDelayMin * 1000 .. cfg.rssDelayMax * 1000))
 
 proc timelineRss*(req: Request; cfg: Config; query: Query; prefs: Prefs): Future[Rss] {.async.} =
   var profile: Profile
@@ -77,6 +82,8 @@ proc createRssRouter*(cfg: Config) =
       if @"q".len > 200:
         resp Http400, showError("Search input too long.", cfg)
 
+      await rssDelay(cfg)
+
       let
         prefs = requestPrefs()
         query = initQuery(params(request))
@@ -101,6 +108,8 @@ proc createRssRouter*(cfg: Config) =
     get "/i/communitynotes/rss":
       if not cfg.enableRSSCommunityNotes or cfg.guestAuth:
         resp Http403, showError("RSS feed is disabled", cfg)
+      await rssDelay(cfg)
+
       let
         prefs = requestPrefs()
         translate = @"tr" == "1"
@@ -118,6 +127,8 @@ proc createRssRouter*(cfg: Config) =
     get "/i/communitynotes/new/rss":
       if not cfg.enableRSSCommunityNotes or cfg.guestAuth:
         resp Http403, showError("RSS feed is disabled", cfg)
+      await rssDelay(cfg)
+
       let
         prefs = requestPrefs()
         translate = @"tr" == "1"
@@ -136,6 +147,8 @@ proc createRssRouter*(cfg: Config) =
       cond '.' notin @"name"
       if not cfg.enableRSSUserTweets:
         resp Http403, showError("RSS feed is disabled", cfg)
+      await rssDelay(cfg)
+
       let
         prefs = requestPrefs()
         name = @"name"
@@ -159,6 +172,8 @@ proc createRssRouter*(cfg: Config) =
       cond not (@"tab" in ["articles", "reposts"] and ',' in @"name")
       if not cfg.tabRssEnabled(@"tab"):
         resp Http403, showError("RSS feed is disabled", cfg)
+      await rssDelay(cfg)
+
       let
         prefs = requestPrefs()
         name = @"name"
@@ -183,6 +198,8 @@ proc createRssRouter*(cfg: Config) =
       cond @"name" != "i"
       if not cfg.enableRSSList:
         resp Http403, showError("RSS feed is disabled", cfg)
+      await rssDelay(cfg)
+
       let
         slug = decodeUrl(@"slug")
         list = await getCachedList(@"name", slug)
@@ -200,6 +217,8 @@ proc createRssRouter*(cfg: Config) =
     get "/i/lists/@id/rss":
       if not cfg.enableRSSList:
         resp Http403, showError("RSS feed is disabled", cfg)
+      await rssDelay(cfg)
+
       let
         prefs = requestPrefs()
         id = @"id"

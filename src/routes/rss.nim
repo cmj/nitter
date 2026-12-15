@@ -20,6 +20,10 @@ proc rssDelay*(cfg: Config) {.async.} =
   if cfg.enableRSSDelay:
     await sleepAsync(rand(cfg.rssDelayMin * 1000 .. cfg.rssDelayMax * 1000))
 
+proc rssSearchDelay*(cfg: Config; query: Query; names: seq[string]; prefs: Prefs) {.async.} =
+  if searchTimelineEnabled() and (names.len > 1 or usesSearchTimeline(query, prefs)):
+    await rssDelay(cfg)
+
 proc timelineRss*(req: Request; cfg: Config; query: Query; prefs: Prefs): Future[Rss] {.async.} =
   var profile: Profile
   let
@@ -82,13 +86,13 @@ proc createRssRouter*(cfg: Config) =
       if @"q".len > 200:
         resp Http400, showError("Search input too long.", cfg)
 
-      await rssDelay(cfg)
-
       let
         prefs = requestPrefs()
         query = initQuery(params(request))
       if query.kind notin {QueryKind.tweets, QueryKind.top, QueryKind.media}:
         resp Http400, showError("Only Tweet searches are allowed for RSS feeds.", cfg)
+
+      await rssDelay(cfg)
 
       let
         cursor = getCursor()
@@ -108,8 +112,6 @@ proc createRssRouter*(cfg: Config) =
     get "/i/communitynotes/rss":
       if not cfg.enableRSSCommunityNotes or cfg.guestAuth:
         resp Http403, showError("RSS feed is disabled", cfg)
-      await rssDelay(cfg)
-
       let
         prefs = requestPrefs()
         translate = @"tr" == "1"
@@ -127,8 +129,6 @@ proc createRssRouter*(cfg: Config) =
     get "/i/communitynotes/new/rss":
       if not cfg.enableRSSCommunityNotes or cfg.guestAuth:
         resp Http403, showError("RSS feed is disabled", cfg)
-      await rssDelay(cfg)
-
       let
         prefs = requestPrefs()
         translate = @"tr" == "1"
@@ -147,12 +147,12 @@ proc createRssRouter*(cfg: Config) =
       cond '.' notin @"name"
       if not cfg.enableRSSUserTweets:
         resp Http403, showError("RSS feed is disabled", cfg)
-      await rssDelay(cfg)
-
       let
         prefs = requestPrefs()
         name = @"name"
         key = redisKey("twitter", name, getCursor())
+
+      await rssSearchDelay(cfg, Query(fromUser: @[name]), getNames(name), prefs)
 
       var rss = await getCachedRss(key)
       if rss.cursor.len > 0:
@@ -172,13 +172,13 @@ proc createRssRouter*(cfg: Config) =
       cond not (@"tab" in ["articles", "reposts"] and ',' in @"name")
       if not cfg.tabRssEnabled(@"tab"):
         resp Http403, showError("RSS feed is disabled", cfg)
-      await rssDelay(cfg)
-
       let
         prefs = requestPrefs()
         name = @"name"
         tab = @"tab"
         query = request.getQuery(tab, name, prefs)
+
+      await rssSearchDelay(cfg, query, getNames(name), prefs)
 
       let searchKey = if tab != "search": ""
                       else: ":" & $hash(genQueryUrl(query))
@@ -198,8 +198,6 @@ proc createRssRouter*(cfg: Config) =
       cond @"name" != "i"
       if not cfg.enableRSSList:
         resp Http403, showError("RSS feed is disabled", cfg)
-      await rssDelay(cfg)
-
       let
         slug = decodeUrl(@"slug")
         list = await getCachedList(@"name", slug)
@@ -217,8 +215,6 @@ proc createRssRouter*(cfg: Config) =
     get "/i/lists/@id/rss":
       if not cfg.enableRSSList:
         resp Http403, showError("RSS feed is disabled", cfg)
-      await rssDelay(cfg)
-
       let
         prefs = requestPrefs()
         id = @"id"

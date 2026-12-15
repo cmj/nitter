@@ -28,9 +28,12 @@ proc getConfig*(path: string): (Config, parseCfg.Config) =
   var cfg = loadConfig(path)
 
   let masterRss = cfg.get("Config", "enableRSS", true)
-  let searchTimeline = cfg.get("Config", "enableSearchTimeline", true)
+  let guestAuth = cfg.get("Config", "guestAuth", false)
+  let searchTimeline = cfg.get("Config", "enableSearchTimeline", true) and not guestAuth
+  if guestAuth and cfg.get("Config", "enableSearchTimeline", true):
+    echo "[config] guestAuth is enabled, forcing enableSearchTimeline = false " &
+         "(SearchTimeline is unavailable to guests; using defaultSearchTab)"
 
-  # random delay (seconds) before serving RSS; clamp so a bad range can't crash rand
   let
     rssDelayMin = max(0, cfg.get("Config", "rssDelayMin", 2))
     rssDelayMax = max(rssDelayMin, cfg.get("Config", "rssDelayMax", 10))
@@ -81,7 +84,7 @@ proc getConfig*(path: string): (Config, parseCfg.Config) =
     maxRetries: cfg.get("Config", "maxRetries", 1),
     retryDelayMs: cfg.get("Config", "retryDelayMs", 150),
     # guest-token auth: bypasses the account sessions.jsonl entirely when enabled
-    guestAuth: cfg.get("Config", "guestAuth", false),
+    guestAuth: guestAuth,
     guestPoolSize: cfg.get("Config", "guestPoolSize", 1),
 
     # trending topics tabs shown on the main page

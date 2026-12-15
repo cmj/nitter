@@ -52,6 +52,15 @@ template skipIf[T](cond: bool; default; body: Future[T]): Future[T] =
   else:
     body
 
+proc usesSearchTimeline*(query: Query; prefs: Prefs): bool =
+  if not searchTimelineEnabled(): return false
+  case query.kind
+  of posts: isGuestAuth() and prefs.guestSearchFallback
+  of replies, QueryKind.articles: isGuestAuth()
+  of QueryKind.media: query.linkViewTerm.len > 0
+  of QueryKind.reposts: false
+  else: true
+
 proc fetchProfile*(after: string; query: Query; prefs: Prefs; skipRail=false): Future[Profile] {.async.} =
   let
     name = query.fromUser[0]

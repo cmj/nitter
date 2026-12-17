@@ -227,7 +227,7 @@ ${renderRssTweet(quoteTweet, cfg, prefs, translate)}
 #end for
 #end proc
 #
-#proc renderTimelineRss*(profile: Profile; cfg: Config; prefs: Prefs; multi=false): string =
+#proc renderTimelineRss*(profile: Profile; cfg: Config; prefs: Prefs; multi=false; rssPath=""): string =
 #let urlPrefix = getUrlPrefix(cfg)
 #result = ""
 #let handle = (if multi: "" else: "@") & profile.user.username
@@ -235,18 +235,21 @@ ${renderRssTweet(quoteTweet, cfg, prefs, translate)}
 #if not multi: title &= " / " & handle
 #end if
 #title = xmltree.escape(title).sanitizeXml
+#let feedPath = if rssPath.len > 0: rssPath else: "/" & profile.user.username & "/rss"
+#let feedUrl = xmltree.escape(urlPrefix & feedPath)
+#let pageUrl = xmltree.escape(urlPrefix & rssPage(feedPath))
 <?xml version="1.0" encoding="UTF-8"?>
 <rss xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/" version="2.0">
   <channel>
-    <atom:link href="${urlPrefix}/${profile.user.username}/rss" rel="self" type="application/rss+xml" />
+    <atom:link href="${feedUrl}" rel="self" type="application/rss+xml" />
     <title>${title}</title>
-    <link>${urlPrefix}/${profile.user.username}</link>
+    <link>${pageUrl}</link>
     <description>${getDescription(handle, cfg)}</description>
     <language>en-us</language>
     <ttl>40</ttl>
     <image>
       <title>${title}</title>
-      <link>${urlPrefix}/${profile.user.username}</link>
+      <link>${pageUrl}</link>
       <url>${urlPrefix}${getPicUrl(profile.user.getUserPic(style="_400x400"))}</url>
       <width>128</width>
       <height>128</height>
@@ -300,15 +303,18 @@ ${renderRssTweets(tweets, cfg, prefs, translate=translate)}
 #end proc
 #
 #proc renderSearchRss*(tweets: seq[Tweets]; name, param: string; cfg: Config; prefs: Prefs): string =
-#let link = &"{getUrlPrefix(cfg)}/search"
+#let base = getUrlPrefix(cfg) & "/search"
+#let query = if param.len > 0: "?" & param else: ""
+#let feedUrl = xmltree.escape(base & "/rss" & query)
+#let pageUrl = xmltree.escape(base & query)
 #let escName = xmltree.escape(name)
 #result = ""
 <?xml version="1.0" encoding="UTF-8"?>
 <rss xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/" version="2.0">
   <channel>
-    <atom:link href="${link}" rel="self" type="application/rss+xml" />
+    <atom:link href="${feedUrl}" rel="self" type="application/rss+xml" />
     <title>Search results for "${escName}"</title>
-    <link>${link}</link>
+    <link>${pageUrl}</link>
     <description>${getDescription(&"Search \"{escName}\"", cfg)}</description>
     <language>en-us</language>
     <ttl>40</ttl>

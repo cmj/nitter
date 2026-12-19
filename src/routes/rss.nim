@@ -1,10 +1,26 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-import asyncdispatch, tables, times, hashes, uri, random
+import asyncdispatch, strutils, tables, times, hashes, uri, random
 
 import jester
 
 import router_utils, timeline
 import ../[query, apiutils]
+
+proc rssFeedPath(req: Request): string =
+  var kept: seq[(string, string)]
+  for p in filterParams(req.params):
+    if p[0] notin ["cursor", "max_position"]:
+      kept.add p
+  $(parseUri(req.path) ? kept)
+
+proc rssPage*(feedPath: string): string =
+  let q = feedPath.find('?')
+  let path = if q >= 0: feedPath[0 ..< q] else: feedPath
+  let query = if q >= 0: feedPath[q .. ^1] else: ""
+  if path.endsWith("/rss"):
+    path[0 ..< (path.len - 4)] & query
+  else:
+    feedPath
 
 include "../views/rss.nimf"
 
@@ -48,7 +64,8 @@ proc timelineRss*(req: Request; cfg: Config; query: Query; prefs: Prefs): Future
     return Rss(feed: profile.user.username, cursor: "suspended")
 
   if profile.user.fullname.len > 0:
-    let rss = renderTimelineRss(profile, cfg, prefs, multi=(names.len > 1))
+    let rss = renderTimelineRss(profile, cfg, prefs, multi=(names.len > 1),
+                                rssPath=rssFeedPath(req))
     return Rss(feed: rss, cursor: profile.tweets.bottom)
 
 proc communityNotesRss*(tab: string; cfg: Config; prefs: Prefs; translate = false): Future[Rss] {.async.} =

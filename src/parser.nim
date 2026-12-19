@@ -533,7 +533,13 @@ proc parseCard(js: JsonNode; urls: JsonNode): Card =
   of player:
     result.url = vals{"player_url"}.getStrVal
     if "youtube.com" in result.url:
+      # /embed/ID?list=... would otherwise become /watch?v=ID?list=...
       result.url = result.url.replace("/embed/", "/watch?v=")
+      let watch = result.url.find("/watch?v=")
+      if watch >= 0:
+        let second = result.url.find('?', watch + 9)
+        if second >= 0:
+          result.url = result.url[0 ..< second] & "&" & result.url[second + 1 .. ^1]
   of audiospace:
     let spaceId = vals{"id"}.getStrVal
     if spaceId.len > 0:

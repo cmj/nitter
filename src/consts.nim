@@ -35,12 +35,12 @@ const
   graphBirdwatchContributorNotes* = "DM12wC9t64PNE_tB9syjRw/BirdwatchFetchContributorNotesSlice"
   graphBirdwatchOneNote* = "1lt6XSRik4s93WG0BrEvig/BirdwatchFetchOneNote"
   graphBirdwatchGlobalTimeline* = "8h4-Db-fcu8bNAA7mpNAVw/BirdwatchFetchGlobalTimeline"
-  graphGenericTimelineById* = "yXgbfagsvlYI3tUiju1_tA/GenericTimelineById"
+  graphGenericTimelineById* = "3A6uOxKFLhyNZs8oLZYlWA/GenericTimelineById"
   graphStoryTopic* = "I3V_Tt32aTZdw7cBdKUJbg/useStoryTopicQuery"
   graphAiTrend* = "qrhDEwcC6kB5TIalxd-4XA/AiTrendByRestId"
   trendingTopFieldId* = 0x9a'u16
   trendingLatestFieldId* = 0x9e'u16
-  communityNotesNewTimelineId* = "VGltZWxpbmU6CwA6AAAAEjcxMzgxNDUxOTEwNTk5ODg0OAA="
+  communityNotesNewTimelineId* = "VGltZWxpbmU6CwA6AAAAEzIwMzEzNTkwNjAyNDM3ODc3ODAA"
 
   graphListById* = "niz0TtOxL2zIcbq6_NQiNw/ListByRestId"
   graphListBySlug* = "RqkWNDQpOntlxNtJa4RIoQ/ListBySlug"
@@ -227,7 +227,7 @@ const
 
   genericTimelineVars* = """{
   "timelineId": "$1",
-  "count": 200,
+  "count": 25,
   "withQuickPromoteEligibilityTweetFields": true
 }""".replace(" ", "").replace("\n", "")
 

@@ -87,6 +87,12 @@ genPrefs:
     hideRelated(checkbox, true):
       "Hide related tweets under replies"
 
+    quoteCards(checkbox, true):
+      "Show website cards in quoted tweets"
+
+    fullQuoteContext(checkbox, true):
+      "Show quoted quotes (one level, tweet page only)"
+
     hideCommunityNotes(checkbox, false):
       "Hide community notes"
 

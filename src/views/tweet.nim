@@ -406,7 +406,8 @@ proc renderQuoteMedia(quote: Tweet; prefs: Prefs; path: string): VNode =
   buildHtml(tdiv(class="quote-media-container")):
     renderMedia(quote.media, prefs, path)
 
-proc renderQuote(quote: Tweet; prefs: Prefs; path: string; transUrl = ""): VNode =
+proc renderQuote(quote: Tweet; prefs: Prefs; path: string; transUrl = "";
+                 nested = false): VNode =
   if not quote.available:
     let href = if quote.expUrl.len > 0: quote.expUrl else: getLink(quote, focus=false)
     return buildHtml(tdiv(class="quote unavailable")):
@@ -443,12 +444,17 @@ proc renderQuote(quote: Tweet; prefs: Prefs; path: string; transUrl = ""): VNode
     if quote.reply.len > 0:
       renderReply(quote)
 
-    if transOn:
+    # nested quotes have no translate URL, so only label an active translation
+    if transOn and (not nested or transActive):
       renderTranslateLabel(transActive, quote.showTrans, quote.transLang, transUrl)
 
     if quote.text.len > 0:
       tdiv(class="quote-text", dir="auto"):
         verbatim replaceUrls(quoteText, prefs)
+
+    if prefs.quoteCards and quote.card.isSome and
+       quote.card.get().kind != hidden:
+      renderCard(quote.card.get(), prefs, path)
 
     if quote.media.len > 0:
       renderQuoteMedia(quote, prefs, path)
@@ -456,8 +462,13 @@ proc renderQuote(quote: Tweet; prefs: Prefs; path: string; transUrl = ""): VNode
     if quote.articlePreview.isSome:
       renderArticleCard(quote.articlePreview.get(), prefs)
 
+    # `nested` stops the recursion after one extra level
+    if not nested and prefs.fullQuoteContext and quote.quote.isSome and
+       quote.quote.get.available:
+      renderQuote(quote.quote.get(), prefs, path, nested=true)
+
     if quote.note.len > 0 and not prefs.hideCommunityNotes:
-      renderCommunityNote(quote.note, prefs, quote, transUrl)
+      renderCommunityNote(quote.note, prefs, if nested: nil else: quote, transUrl)
 
     if quote.hasThread:
       a(class="show-thread", href=getLink(quote)):

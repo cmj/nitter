@@ -257,6 +257,22 @@ proc getTweetByRestId*(id: string): Future[Tweet] {.async.} =
     js = await fetch(url)
   result = parseTweetByRestId(js)
 
+proc expandQuoteContext*(tweet: Tweet) {.async.} =
+  ## Fills in the quoted tweet's own quote when only its ID was returned.
+  ## One level only, at the cost of at most one request.
+  if tweet == nil or tweet.quote.isNone: return
+  let quote = tweet.quote.get
+  if not quote.available or quote.quote.isNone: return
+  let inner = quote.quote.get
+  if inner.available or inner.id == 0: return
+
+  try:
+    let full = await getTweetByRestId($inner.id)
+    if full != nil and full.available and full.id != 0:
+      quote.quote = some full
+  except CatchableError:
+    echo "Quote context fetch failed for ", inner.id, ": ", getCurrentExceptionMsg()
+
 proc getTweetTranslation*(id: string): Future[Tweet] {.async.} =
   if id.len == 0: return
   let

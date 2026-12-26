@@ -64,6 +64,9 @@ proc createStatusRouter*(cfg: Config) =
       # if prefs.restoreFocalSource and conv.tweet.stats.source.len == 0:
       #   conv.tweet.stats.source = await getFocalSource(id)
 
+      if prefs.fullQuoteContext:
+        await expandQuoteContext(conv.tweet)
+
       if @"tr" == "1" or prefs.autoTranslate:
         await translateTweet(conv.tweet)
       elif @"tr" == "0":

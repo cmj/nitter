@@ -808,7 +808,12 @@ proc parseGraphTweet*(js: JsonNode): Tweet =
     if "result" in quoted:
       result.quote = some(parseGraphTweet(quoted{"result"}))
     else:
-      result.quote = some Tweet(id: js{"legacy", "quoted_status_id_str"}.getId)
+      result.quote = some Tweet(id: select(
+        quoted{"rest_id"}, js{"legacy", "quoted_status_id_str"}).getId)
+
+  with refId, js{"quotedRefResult", "result", "rest_id"}:
+    if result.quote.isNone or result.quote.get.id == 0:
+      result.quote = some Tweet(id: refId.getId)
 
   if result.quote.isSome and not result.quote.get.available:
     let expanded = js{"legacy", "quoted_status_permalink", "expanded"}.getStr

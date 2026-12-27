@@ -242,6 +242,34 @@ a.tweet-stat {
   font-size: xx-small;
   font-weight: normal; }
 
+// two classes so these outrank the ".tweet-stats span" ellipsis rule
+.tweet-stats .stat-short {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .tweet-stats {
+    flex-wrap: nowrap;
+
+    .stat-full { display: none; }
+    .stat-short { display: inline; }
+    .tweet-stat:not(.source) { flex-shrink: 0; }
+    .tweet-stat.source { min-width: 0; margin-right: 0; }
+  }
+
+  // reclaim the avatar indent, except where the thread line runs
+  .tweet-body > .tweet-stats:not(.thread-line .tweet-stats) {
+    margin-left: -58px;
+    clear: both;
+
+    // spacer keeps the normal indent, and gives it up first when the row is long
+    &::before {
+      content: "";
+      flex: 0 1000 58px;
+    }
+  }
+}
+
 .show-thread {
   display: block;
   pointer-events: all;

@@ -249,8 +249,6 @@ a.tweet-stat {
 
 @media (max-width: 600px) {
   .tweet-stats {
-    flex-wrap: nowrap;
-
     .stat-full { display: none; }
     .stat-short { display: inline; }
     .tweet-stat:not(.source) { flex-shrink: 0; }
@@ -262,10 +260,11 @@ a.tweet-stat {
     margin-left: -58px;
     clear: both;
 
-    // spacer keeps the normal indent, and gives it up first when the row is long
+    // zero basis: the spacer only takes leftover room, so it never forces a wrap
     &::before {
       content: "";
-      flex: 0 1000 58px;
+      flex: 1 0 0;
+      max-width: 58px;
     }
   }
 }

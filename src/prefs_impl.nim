@@ -50,33 +50,28 @@ macro genPrefs*(prefDsl: untyped) =
     const `name`*: PrefList = toOrderedTable(`table`)
 
 genPrefs:
-  Display:
+  Appearance:
     theme(select, "Nitter"):
       "Theme"
 
-    infiniteScroll(checkbox, false):
-      "Infinite scrolling (experimental, requires JavaScript)"
-
-    stickyProfile(checkbox, true):
-      "Make profile sidebar stick to top"
+    squareAvatars(checkbox, false):
+      "Square profile pictures"
 
     stickyNav(checkbox, true):
       "Keep navbar fixed to top"
 
-    bidiSupport(checkbox, false):
-      "Support bidirectional text (makes clicking on tweets harder)"
-
-    hideTweetStats(checkbox, false):
-      "Hide tweet stats (replies, retweets, likes)"
-
-    hideTweetSource(checkbox, false):
-      "Hide tweet source (iPhone, Android, etc.)"
-
-    abbreviateStats(checkbox, false):
-      "Abbreviate tweet stats (1.2M instead of 1,200,000)"
+    stickyProfile(checkbox, true):
+      "Make profile sidebar stick to top"
 
     hideBanner(checkbox, false):
       "Hide profile banner"
+
+    bidiSupport(checkbox, false):
+      "Support bidirectional text (makes clicking on tweets harder)"
+
+  Timeline:
+    infiniteScroll(checkbox, false):
+      "Infinite scrolling (experimental, requires JavaScript)"
 
     hidePins(checkbox, false):
       "Hide pinned tweets"
@@ -86,6 +81,19 @@ genPrefs:
 
     hideRelated(checkbox, true):
       "Hide related tweets under replies"
+
+    guestSearchFallback(checkbox, true):
+      "Use search for timelines as guest (turn off for shadowbanned accounts)"
+
+  Tweets:
+    hideTweetStats(checkbox, false):
+      "Hide tweet stats (replies, retweets, likes)"
+
+    abbreviateStats(checkbox, false):
+      "Abbreviate tweet stats (1.2M instead of 1,200,000)"
+
+    hideTweetSource(checkbox, false):
+      "Hide tweet source (iPhone, Android, etc.)"
 
     quoteCards(checkbox, true):
       "Show website cards in quoted tweets"
@@ -103,13 +111,22 @@ genPrefs:
     # restoreFocalSource(checkbox, false):
     #   "Restore focal tweet source label"
 
-    squareAvatars(checkbox, false):
-      "Square profile pictures"
+  "Media layout":
+    mediaView(select, "Timeline"):
+      "Default media view"
+      options: @["Timeline", "Grid", "Gallery"]
 
-    guestSearchFallback(checkbox, true):
-      "Use search for timelines as guest (turn off for shadowbanned accounts)"
+    gallerySize(select, "Medium"):
+      "Gallery column size"
+      options: @["Small", "Medium", "Large"]
 
-  Media:
+    compactGallery(checkbox, false):
+      "Compact media gallery (no profile info or text)"
+
+  "Video and GIFs":
+    autoplayGifs(checkbox, true):
+      "Autoplay gifs"
+
     mp4Playback(checkbox, true):
       "Enable mp4 video playback (only for gifs)"
 
@@ -121,20 +138,6 @@ genPrefs:
 
     muteVideos(checkbox, false):
       "Mute videos by default"
-
-    autoplayGifs(checkbox, true):
-      "Autoplay gifs"
-
-    compactGallery(checkbox, false):
-      "Compact media gallery (no profile info or text)"
-
-    gallerySize(select, "Medium"):
-      "Gallery column size"
-      options: @["Small", "Medium", "Large"]
-
-    mediaView(select, "Timeline"):
-      "Default media view"
-      options: @["Timeline", "Grid", "Gallery"]
 
   "Link replacements (blank to disable)":
     replaceTwitter(input, ""):

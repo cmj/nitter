@@ -75,17 +75,38 @@ proc renderAltText(altText: string): VNode =
   buildHtml(p(class="alt-text")):
     text "ALT  " & altText
 
-proc renderPhotoAttachment(photo: Photo; bigThumb=false): VNode =
+var lightboxCount = 0
+
+proc renderPhotoAttachment(photo: Photo; bigThumb=false; lightbox=""): VNode =
   buildHtml(tdiv(class="attachment")):
     let
       named = "name=" in photo.url
       thumb = if named: photo.url
               elif bigThumb: photo.url & mediumWebp
               else: photo.url & smallWebp
-    a(href=getOrigPicUrl(photo.url), class="still-image", target="_blank"):
+    label(`for`=lightbox, class="still-image"):
       genImg(thumb, alt=photo.altText)
     if photo.altText.len > 0:
       renderAltText(photo.altText)
+
+# CSS-only viewer: one radio per photo, labels switch which one is checked
+proc renderLightbox(photos: seq[Photo]; id: string): VNode =
+  buildHtml(tdiv(class="lightbox-set")):
+    input(`type`="radio", class="lightbox-off", name=id, id=id, autocomplete="off")
+    for i, photo in photos:
+      let url = getOrigPicUrl(photo.url)
+      input(`type`="radio", class="lightbox-toggle", name=id, id=id & "-" & $i,
+            autocomplete="off")
+      tdiv(class="lightbox"):
+        label(`for`=id, class="lightbox-backdrop")
+        a(href=url, target="_blank"):
+          img(src=url, alt=photo.altText, loading="lazy")
+        label(`for`=id, class="lightbox-close"): text "✕"
+        if photos.len > 1:
+          label(`for`=id & "-" & $((i + photos.len - 1) mod photos.len),
+                class="lightbox-prev"): text "‹"
+          label(`for`=id & "-" & $((i + 1) mod photos.len),
+                class="lightbox-next"): text "›"
 
 proc isPlaybackEnabled(prefs: Prefs; playbackType: VideoType): bool =
   case playbackType
@@ -200,6 +221,11 @@ proc renderMedia(media: seq[Media]; prefs: Prefs; path: string; bigThumb=false):
     groups = if media.len < 3: @[media]
              else: media.distribute(2)
 
+  let photos = media.filterIt(it.kind == photoMedia).mapIt(it.photo)
+  inc lightboxCount
+  let lightboxId = "lb" & $lightboxCount
+  var photoIndex = 0
+
   buildHtml(tdiv(class="attachments")):
     for i, mediaGroup in groups:
       let margin = if i > 0: ".25em" else: ""
@@ -209,11 +235,15 @@ proc renderMedia(media: seq[Media]; prefs: Prefs; path: string; bigThumb=false):
         for mediaItem in mediaGroup:
           case mediaItem.kind
           of photoMedia:
-            renderPhotoAttachment(mediaItem.photo, bigThumb)
+            renderPhotoAttachment(mediaItem.photo, bigThumb,
+                                  lightboxId & "-" & $photoIndex)
+            inc photoIndex
           of videoMedia:
             renderVideoAttachment(mediaItem.video, prefs, path, bigThumb)
           of gifMedia:
             renderGifAttachment(mediaItem.gif, prefs, path)
+    if photos.len > 0:
+      renderLightbox(photos, lightboxId)
 
 proc renderPoll(poll: Poll): VNode =
   buildHtml(tdiv(class="poll")):

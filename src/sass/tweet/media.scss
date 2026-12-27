@@ -166,3 +166,56 @@
   padding: 0;
   white-space: pre-wrap;
 }
+
+label.still-image {
+  cursor: zoom-in;
+}
+
+.lightbox-off,
+.lightbox-toggle,
+.lightbox {
+  display: none;
+}
+
+.lightbox-toggle:checked + .lightbox {
+  display: flex;
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.92);
+
+  img {
+    position: relative;
+    display: block;
+    max-width: 90vw;
+    max-height: 90vh;
+  }
+
+  label {
+    position: absolute;
+    z-index: 1;
+    padding: 1rem;
+    color: #fff;
+    font-size: 2rem;
+    line-height: 1;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .lightbox-backdrop {
+    inset: 0;
+    z-index: 0;
+    cursor: zoom-out;
+  }
+
+  .lightbox-close { top: 0; right: 0; }
+  .lightbox-prev { left: 0; }
+  .lightbox-next { right: 0; }
+}
+
+// .tweet-body is its own stacking context, so lift it while the viewer is open
+.tweet-body:has(.lightbox-toggle:checked) {
+  z-index: 2000;
+}

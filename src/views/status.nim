@@ -74,7 +74,7 @@ proc renderRelated(replies: Result[Chain]; prefs: Prefs; path: string): VNode =
       renderReplyThread(thread, prefs, path)
 
 proc renderConversation*(conv: Conversation; prefs: Prefs; path: string;
-                         sort = Relevance): VNode =
+                         sort = Relevance; openMedia=0): VNode =
   let hasAfter = conv.after.content.len > 0
   let threadId = conv.tweet.threadId
   buildHtml(tdiv(class="conversation")):
@@ -89,7 +89,8 @@ proc renderConversation*(conv: Conversation; prefs: Prefs; path: string;
 
       tdiv(class="main-tweet", id="m"):
         let afterClass = if hasAfter: "thread thread-line" else: ""
-        renderTweet(conv.tweet, prefs, path, class=afterClass, mainTweet=true)
+        renderTweet(conv.tweet, prefs, path, class=afterClass, mainTweet=true,
+                    openMedia=openMedia)
 
       if hasAfter:
         tdiv(class="after-tweet thread-line"):

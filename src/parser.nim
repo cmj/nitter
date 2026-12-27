@@ -878,7 +878,10 @@ proc parseGraphThread(js: JsonNode): tuple[thread: Chain; self: bool] =
 
       let tweet = t.getTweetResult("item")
       if tweet.notNull:
-        result.thread.content.add parseGraphTweet(tweet)
+        let parsed = parseGraphTweet(tweet)
+        if not parsed.available:
+          parsed.id = entryId.getId
+        result.thread.content.add parsed
 
         let tweetDisplayType = select(
           t{"item", "content", "tweet_display_type"},
@@ -910,6 +913,38 @@ proc parseGraphTweetResults*(js: JsonNode): seq[Tweet] =
     let t = parseGraphTweet(tweet)
     if t != nil:
       result.add t
+
+proc getReplyHandles(js: JsonNode; handles: var Table[int64, string]) =
+  # a tombstone has no author, but replies to it still name one
+  if js.kind == JObject:
+    var
+      id = js{"legacy", "in_reply_to_status_id_str"}.getId
+      name = js{"legacy", "in_reply_to_screen_name"}.getStr
+    if id == 0 or name.len == 0:
+      id = js{"reply_to_results", "rest_id"}.getId
+      name = js{"reply_to_user_results", "result", "core", "screen_name"}.getStr
+    if id != 0 and name.len > 0:
+      handles[id] = name
+
+  case js.kind
+  of JObject:
+    for _, child in js:
+      getReplyHandles(child, handles)
+  of JArray:
+    for child in js:
+      getReplyHandles(child, handles)
+  else: discard
+
+proc addTombstoneUser(tweet: Tweet; handles: Table[int64, string]) =
+  if tweet == nil or tweet.available or tweet.id notin handles:
+    return
+
+  let name = handles[tweet.id]
+  tweet.user.username = name
+  for prefix in ["This post", "This Post", "This Tweet"]:
+    if tweet.text.startsWith(prefix & " was "):
+      tweet.text.insert(" from @" & name, prefix.len)
+      break
 
 proc parseGraphConversation*(js: JsonNode; tweetId: string): Conversation =
   result = Conversation(replies: Result[Chain](beginning: true))
@@ -967,6 +1002,16 @@ proc parseGraphConversation*(js: JsonNode; tweetId: string): Conversation =
             e{"content", "itemContent", "value"}
           )
           result.replies.bottom = cursorValue.getStr
+
+  var handles: Table[int64, string]
+  getReplyHandles(instructions, handles)
+
+  result.tweet.addTombstoneUser(handles)
+  for tweet in result.before.content & result.after.content:
+    tweet.addTombstoneUser(handles)
+  for thread in result.replies.content:
+    for tweet in thread.content:
+      tweet.addTombstoneUser(handles)
 
 proc parseGraphEditHistory*(js: JsonNode; tweetId: string): EditHistory =
   let instructions = ? js{

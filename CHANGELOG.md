@@ -91,3 +91,17 @@ Use a different lang code (for example `"fr"`) to translate into that language.
 ## Added
 
  - Translated birdwatch (community notes) RSS feeds: `/i/communitynotes/rss?tr=1` and `/i/communitynotes/new/rss?tr=1`
+
+## 2026-12-26
+## Added
+
+ - Click a photo to see it big, with next and back buttons. No JavaScript needed.
+ - Setting to show the quote inside a quote (requires one extra request, only when selected).
+ - Option to show quoted website cards (enabled now by default, toggle in settings).
+ - Bio's can be translated too.
+ - Setting to turn search off (`enableSearchTimeline`).
+ - Option to slow down RSS requests by a random amount (`enableRSSDelay`) - anti-bot measure now detected upstream.
+
+## Changed
+
+ - Search RSS feeds are now off by default (use delay if needed).

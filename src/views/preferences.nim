@@ -23,7 +23,9 @@ macro renderPrefs*(): untyped =
 
       case pref.kind
       of checkbox: discard
-      of input: stmt[0].add newLit(pref.placeholder)
+      of input:
+        stmt[0].add newLit(pref.placeholder)
+        stmt[0].add nnkExprEqExpr.newTree(ident("autofocus"), newLit(false))
       of select:
         if pref.name == "theme":
           stmt[0].add ident("themes")

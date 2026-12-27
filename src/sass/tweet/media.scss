@@ -210,6 +210,17 @@ label.still-image {
     cursor: zoom-out;
   }
 
+  .lightbox-link {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    padding: 1rem;
+    color: #fff;
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+
   .lightbox-close { top: 0; right: 0; }
   .lightbox-prev { left: 0; }
   .lightbox-next { right: 0; }

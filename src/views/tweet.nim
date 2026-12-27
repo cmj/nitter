@@ -90,19 +90,27 @@ proc renderPhotoAttachment(photo: Photo; bigThumb=false; lightbox=""): VNode =
     if photo.altText.len > 0:
       renderAltText(photo.altText)
 
+proc renderLightboxToggle(id: string; i: int; checked: bool): VNode =
+  result = buildHtml(input(`type`="radio", class="lightbox-toggle", name=id,
+                           id=id & "-" & $i, autocomplete="off"))
+  if checked:
+    result.setAttr("checked", "checked")
+
 # CSS-only viewer: one radio per photo, labels switch which one is checked
-proc renderLightbox(photos: seq[Photo]; id: string): VNode =
+proc renderLightbox(photos: seq[Photo]; id: string; links: seq[string];
+                    open: int): VNode =
   buildHtml(tdiv(class="lightbox-set")):
     input(`type`="radio", class="lightbox-off", name=id, id=id, autocomplete="off")
     for i, photo in photos:
       let url = getOrigPicUrl(photo.url)
-      input(`type`="radio", class="lightbox-toggle", name=id, id=id & "-" & $i,
-            autocomplete="off")
+      renderLightboxToggle(id, i, i == open)
       tdiv(class="lightbox"):
         label(`for`=id, class="lightbox-backdrop")
         a(href=url, target="_blank"):
           img(src=url, alt=photo.altText, loading="lazy")
         label(`for`=id, class="lightbox-close"): text "✕"
+        a(class="lightbox-link", href=links[i], title="Link to this photo"):
+          icon "link"
         if photos.len > 1:
           label(`for`=id & "-" & $((i + photos.len - 1) mod photos.len),
                 class="lightbox-prev"): text "‹"
@@ -207,7 +215,8 @@ proc renderGif(gif: Gif; prefs: Prefs; path=""): VNode =
   buildHtml(tdiv(class="attachments media-gif")):
     renderGifAttachment(gif, prefs, path)
 
-proc renderMedia(media: seq[Media]; prefs: Prefs; path: string; bigThumb=false): VNode =
+proc renderMedia(media: seq[Media]; prefs: Prefs; path: string; link: string;
+                 bigThumb=false; openMedia=0): VNode =
   if media.len == 0:
     return nil
 
@@ -225,7 +234,15 @@ proc renderMedia(media: seq[Media]; prefs: Prefs; path: string; bigThumb=false):
   let photos = media.filterIt(it.kind == photoMedia).mapIt(it.photo)
   inc lightboxCount
   let lightboxId = "lb" & $lightboxCount
-  var photoIndex = 0
+  var
+    photoIndex = 0
+    open = -1
+    links: seq[string]
+  for i, item in media:
+    if item.kind == photoMedia:
+      if i + 1 == openMedia:
+        open = links.len
+      links.add link & "/photo/" & $(i + 1) & "#m"
 
   buildHtml(tdiv(class="attachments")):
     for i, mediaGroup in groups:
@@ -244,7 +261,7 @@ proc renderMedia(media: seq[Media]; prefs: Prefs; path: string; bigThumb=false):
           of gifMedia:
             renderGifAttachment(mediaItem.gif, prefs, path)
     if photos.len > 0:
-      renderLightbox(photos, lightboxId)
+      renderLightbox(photos, lightboxId, links, open)
 
 proc renderPoll(poll: Poll): VNode =
   buildHtml(tdiv(class="poll")):
@@ -459,7 +476,7 @@ proc renderCommunityNote(note: string; prefs: Prefs; tweet: Tweet = nil;
 
 proc renderQuoteMedia(quote: Tweet; prefs: Prefs; path: string): VNode =
   buildHtml(tdiv(class="quote-media-container")):
-    renderMedia(quote.media, prefs, path)
+    renderMedia(quote.media, prefs, path, getLink(quote, focus=false))
 
 proc renderQuote(quote: Tweet; prefs: Prefs; path: string; transUrl = "";
                  nested = false): VNode =
@@ -555,7 +572,7 @@ proc renderLocation*(tweet: Tweet): string =
 
 proc renderTweet*(tweet: Tweet; prefs: Prefs; path: string; class=""; index=0;
                   last=false; mainTweet=false; afterTweet=false;
-                  bigThumb=false): VNode =
+                  bigThumb=false; openMedia=0): VNode =
   var divClass = class
   if index == -1 or last:
     divClass = "thread-last " & class
@@ -631,7 +648,8 @@ proc renderTweet*(tweet: Tweet; prefs: Prefs; path: string; class=""; index=0;
         renderArticleCard(tweet.articlePreview.get(), prefs)
 
       if tweet.media.len > 0:
-        renderMedia(tweet.media, prefs, path, bigThumb)
+        renderMedia(tweet.media, prefs, path, getLink(tweet, focus=false),
+                    bigThumb, openMedia)
 
       if tweet.poll.isSome:
         renderPoll(tweet.poll.get())

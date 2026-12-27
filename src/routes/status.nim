@@ -27,8 +27,9 @@ proc noteBackPath*(back, noteId: string): string =
 
 proc createStatusRouter*(cfg: Config) =
   router status:
-    get "/@name/status/@id/?":
+    get "/@name/status/@id/?@m?/?@i?":
       cond '.' notin @"name"
+      cond @"m".len == 0 or (@"m" == "photo" and isDigits(@"i"))
       let id = @"id"
 
       if id.len > 19 or id.any(c => not c.isDigit):
@@ -98,11 +99,19 @@ proc createStatusRouter*(cfg: Config) =
         elif card.video.isSome():
           images = @[card.video.get().thumb]
 
+      var openMedia = 0
+      try: openMedia = parseInt(@"i")
+      except ValueError: discard
+
+      if openMedia in 1 .. conv.tweet.media.len and
+         conv.tweet.media[openMedia - 1].kind == photoMedia:
+        images = @[conv.tweet.media[openMedia - 1].photo.url]
+
       let
         tweetUrl = getUrlPrefix(cfg) & "/" & conv.tweet.user.username & "/status/" & $conv.tweet.id
         oembedUrl = getUrlPrefix(cfg) & "/api/oembed?url=" & encodeUrl(tweetUrl)
 
-      let html = renderConversation(conv, prefs, getPath() & "#m", sort)
+      let html = renderConversation(conv, prefs, getPath() & "#m", sort, openMedia)
       resp renderMain(html, request, cfg, prefs, title, desc, ogTitle,
                       images=images, video=video, oembed=oembedUrl)
 

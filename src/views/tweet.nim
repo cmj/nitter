@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
+import std/math
 import strutils, sequtils, strformat, options, algorithm
 import karax/[karaxdsl, vdom, vstyles]
 from jester import Request
@@ -306,18 +307,42 @@ func formatStat(stat: int; abbreviate: bool): string =
   else:
     $stat
 
+proc compactStat(n: int): string =
+  if n < 1_000: return $n
+  let (v, suffix) =
+    if n >= 999_500: (n / 1_000_000, "M")
+    else: (n / 1_000, "K")
+  if v >= 99.95:
+    result = $(round(v).int)
+  else:
+    result = formatFloat(v, ffDecimal, 1)
+    result.removeSuffix(".0")
+  result &= suffix
+
+proc statText(stat: int; prefs: Prefs): VNode =
+  buildHtml(span):
+    span(class="stat-full"): text formatStat(stat, prefs.abbreviateStats)
+    span(class="stat-short"): text compactStat(stat)
+
+proc renderStat(name: string; stat: int; prefs: Prefs): VNode =
+  buildHtml(span(class="tweet-stat")):
+    icon name
+    statText(stat, prefs)
+
 proc renderStats*(stats: TweetStats; prefs: Prefs; tweet: Tweet): VNode =
   buildHtml(tdiv(class="tweet-stats")):
-    span(class="tweet-stat"): icon "comment", formatStat(stats.replies, prefs.abbreviateStats)
+    renderStat("comment", stats.replies, prefs)
     a(href="/" & tweet.user.username & "/status/" & $tweet.id & "/retweets", class="tweet-stat", title="Retweets"):
-      icon "retweet", formatStat(stats.retweets, prefs.abbreviateStats)
+      icon "retweet"
+      statText(stats.retweets, prefs)
     if searchTimelineEnabled():
       a(href="/" & tweet.user.username & "/status/" & $tweet.id & "/quotes", class="tweet-stat", title="Quote Tweets"):
-        icon "quote", formatStat(stats.quotes, prefs.abbreviateStats)
+        icon "quote"
+        statText(stats.quotes, prefs)
     else:
-      span(class="tweet-stat"): icon "quote", formatStat(stats.quotes, prefs.abbreviateStats)
-    span(class="tweet-stat"): icon "heart", formatStat(stats.likes, prefs.abbreviateStats)
-    span(class="tweet-stat"): icon "views", formatStat(stats.views, prefs.abbreviateStats)
+      renderStat("quote", stats.quotes, prefs)
+    renderStat("heart", stats.likes, prefs)
+    renderStat("views", stats.views, prefs)
     if tweet.hasBirdwatch:
       a(href="/i/birdwatch/t/" & $tweet.id, class="tweet-stat", title="Community Notes"):
         icon "group"

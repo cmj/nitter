@@ -484,6 +484,38 @@ proc getGraphBirdwatchNotes*(id: string): Future[BirdwatchNotes] {.async.} =
     js = await fetch(url)
   result = parseBirdwatchNotes(js)
 
+proc addProposedNote(tweet: Tweet) {.async.} =
+  # unrated notes have no birdwatch_pivot, so the timeline carries no note text
+  try:
+    let res = await getGraphBirdwatchNotes($tweet.id)
+    if res.notes.len == 0: return
+
+    var note = res.notes[0]
+    for n in res.notes:
+      if n.createdAt > note.createdAt:
+        note = n
+
+    tweet.note = linkifyBirdwatchUrls(note.text)
+    tweet.noteId = note.id
+    tweet.noteTranslation = note.translation
+    tweet.noteTransLang = note.transLang
+    tweet.noteProposed = not note.helpful
+  except CatchableError as e:
+    echo "Failed to fetch notes for ", tweet.id, ": ", e.msg
+
+proc addProposedNotes*(tl: Timeline) {.async.} =
+  var pending: seq[Future[void]]
+  for thread in tl.content:
+    for tweet in thread:
+      if not tweet.available or tweet.note.len > 0: continue
+      pending.add addProposedNote(tweet)
+      # small batches to go easy on the session pool
+      if pending.len == 5:
+        await all(pending)
+        pending.setLen 0
+  if pending.len > 0:
+    await all(pending)
+
 proc getGraphBirdwatchHistory*(alias: string; after=""): Future[BirdwatchHistory] {.async.} =
   if alias.len == 0: return
   let

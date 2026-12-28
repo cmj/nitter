@@ -51,6 +51,9 @@ proc communityNotesRss*(tab: string; cfg: Config; prefs: Prefs; translate = fals
   let tl = if tab == "new": await getGraphCommunityNotesNew()
            else: await getGraphBirdwatchGlobalTimeline()
 
+  if tab == "new":
+    await addProposedNotes(tl)
+
   # these timelines have no cursor; the cache treats an empty one as a miss, so
   # use the oldest tweet id as a stand-in for Min-Id
   var cursor = tl.bottom

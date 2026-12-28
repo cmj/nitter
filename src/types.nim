@@ -404,6 +404,7 @@ type
     history*: seq[int64]
     note*: string
     hasBirdwatch*: bool
+    noteProposed*: bool
     isAd*: bool
     isAI*: bool
     communityId*: string
